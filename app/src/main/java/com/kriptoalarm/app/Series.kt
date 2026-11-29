@@ -49,7 +49,7 @@ class Series {
     fun change(now: Long, windowMs: Long): Double? {
         if (size < 2) return null
         if (now - lastT > 120_000L) return null // veri bayat
-        if (now - t[head] < windowMs * 0.2) return null
+        if (now - t[head] < windowMs * 0.9) return null // pencere dolmadan ölçme
         var b = p[head]
         for (i in 0 until size) {
             val idx = (head + i) % cap

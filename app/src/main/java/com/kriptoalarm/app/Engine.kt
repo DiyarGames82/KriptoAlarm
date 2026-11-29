@@ -27,6 +27,10 @@ class Engine(
     private val onAlert: (String, String, Double, Double) -> Unit, // sembol, borsa, %, dakika
     private val onStatus: (String) -> Unit,
 ) {
+    private companion object {
+        val STABLES = setOf("USDT", "USDC", "PYUSD", "FDUSD", "DAI", "TUSD")
+    }
+
     private class DexBest(val l: Double, val sym: String, val price: Double, val chain: String)
 
     private val series = ConcurrentHashMap<String, Series>()
@@ -89,7 +93,7 @@ class Engine(
     fun reloadConfig() {
         midas = Config.midas(ctx).split(Regex("[\\s,]+"))
             .map { it.trim().uppercase() }
-            .filter { it.isNotEmpty() }
+            .filter { it.isNotEmpty() && it !in STABLES }
             .toSet()
         minutes = Config.minutes(ctx)
         pct = Config.pct(ctx)
@@ -119,15 +123,35 @@ class Engine(
         val now = System.currentTimeMillis()
         val th = pct
         val wm = (minutes * 60_000.0).toLong()
+        // coin -> (borsa, seri)
+        val byCoin = HashMap<String, MutableList<Pair<String, Series>>>()
         for ((k, s) in series) {
-            val c = s.change(now, wm) ?: continue
-            if (!c.isFinite() || c < th) continue
-            val l = lastAlert[k]
-            if (l != null && now - l <= 300_000L) continue
-            lastAlert[k] = now
             val i = k.indexOf('|')
             if (i <= 0) continue
-            onAlert(k.substring(0, i), k.substring(i + 1), c, minutes)
+            if (now - s.lastT > 120_000L) continue
+            byCoin.getOrPut(k.substring(0, i)) { ArrayList() }.add(k.substring(i + 1) to s)
+        }
+        for ((sym, list) in byCoin) {
+            // Referans fiyat: Binance varsa o, yoksa medyan. Aynı sembollü başka token
+            // (fiyatı %10'dan fazla farklı) olan borsaları ele.
+            val bin = list.firstOrNull { it.first == "Binance" }?.second?.last
+            val ref = bin ?: list.map { it.second.last }.sorted().let { it[it.size / 2] }
+            val valid = if (list.size >= 2 && ref > 0.0) {
+                list.filter { kotlin.math.abs(it.second.last - ref) / ref <= 0.10 }
+            } else list
+            if (valid.isEmpty()) continue
+            val ch = valid.mapNotNull { (ex, s) -> s.change(now, wm)?.takeIf { it.isFinite() }?.let { ex to it } }
+            if (ch.isEmpty()) continue
+            val top = ch.maxByOrNull { it.second } ?: continue
+            if (top.second < th) continue
+            // Birden fazla kaynak varsa en az ikisi yükselişi doğrulamalı (tek hatalı fiyat yetmez)
+            if (ch.size >= 2 && ch.count { it.second >= th * 0.6 } < 2) continue
+            val l = lastAlert[sym]
+            if (l != null && now - l <= 900_000L) continue
+            lastAlert[sym] = now
+            val others = ch.count { it.second >= th * 0.6 } - 1
+            val exTxt = if (others > 0) "${top.first} +$others borsa" else top.first
+            onAlert(sym, exTxt, top.second, minutes)
         }
     }
 
