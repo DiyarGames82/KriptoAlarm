@@ -25,6 +25,11 @@ object Config {
         p(c).edit().putString("dex", s).apply()
     }
 
+    fun running(c: Context): Boolean = p(c).getBoolean("running", true)
+    fun setRunning(c: Context, v: Boolean) {
+        p(c).edit().putBoolean("running", v).apply()
+    }
+
     fun seeded(c: Context): Boolean = p(c).getBoolean("seeded", false)
     fun setSeeded(c: Context) {
         p(c).edit().putBoolean("seeded", true).apply()

@@ -29,6 +29,7 @@ class WatchService : Service() {
         const val CH_SVC = "service_v1"
         const val CH_ALERT = "alerts_v1"
         const val FG_ID = 7301
+        const val ACTION_STOP = "com.kriptoalarm.app.STOP"
 
         fun start(ctx: Context) {
             ContextCompat.startForegroundService(ctx, Intent(ctx, WatchService::class.java))
@@ -43,6 +44,13 @@ class WatchService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            Config.setRunning(applicationContext, false)
+            if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        Config.setRunning(applicationContext, true)
         val n = buildFg("Başlatılıyor…")
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(FG_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -120,6 +128,9 @@ class WatchService : Service() {
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(openApp())
+            .addAction(0, "Durdur", PendingIntent.getService(
+                this, 1, Intent(this, WatchService::class.java).setAction(ACTION_STOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             .build()
 
     private fun onStatus(text: String) {
