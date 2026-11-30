@@ -34,6 +34,7 @@ class Engine(
     private class DexBest(val l: Double, val sym: String, val price: Double, val chain: String)
 
     private val series = ConcurrentHashMap<String, Series>()
+    private val sim = Sim.get(ctx)
     private val stat = ConcurrentHashMap<String, String>()
     private val lastAlert = ConcurrentHashMap<String, Long>()
     private val tried = ConcurrentHashMap<String, Long>()
@@ -66,6 +67,7 @@ class Engine(
     fun start() {
         reloadConfig()
         loadDex()
+        sim.quotes = { sym -> quotes(sym) }
         connectBinance()
         fast(1000, 1000) { tick() }
         fast(5000, 5000) { reloadConfig() }
@@ -80,11 +82,16 @@ class Engine(
             if (dead || seedN % 6 == 0) seedBinance()
         }
         every(5000, 10000, "dex") { pollDex() }
+        every(0, 30000, "fx") {
+            val j = JSONObject(get("https://api.binance.com/api/v3/ticker/price?symbol=USDTTRY"))
+            sim.setFx(j.optString("price").toDoubleOrNull())
+        }
         every(20000, 600000, "resolve") { resolveDex() }
     }
 
     fun stop() {
         stopped = true
+        sim.quotes = null
         try { ws?.cancel() } catch (_: Throwable) {}
         exec.shutdownNow()
         net.shutdownNow()
@@ -152,7 +159,21 @@ class Engine(
             val others = ch.count { it.second >= th * 0.6 } - 1
             val exTxt = if (others > 0) "${top.first} +$others borsa" else top.first
             onAlert(sym, exTxt, top.second, minutes)
+            try { sim.onAlert(sym, top.first, series["$sym|${top.first}"]?.last ?: 0.0, now) } catch (_: Throwable) {}
         }
+        // Sanal simülatör: açık pozisyonlarda kâr hedefi / zarar kes kontrolü
+        try { sim.check(now) } catch (_: Throwable) {}
+    }
+
+    /** Bir coinin taze (son 90 sn) fiyatları: borsa -> fiyat. Simülatör kullanır. */
+    private fun quotes(sym: String): Map<String, Double> {
+        val now = System.currentTimeMillis()
+        val pre = "$sym|"
+        val out = HashMap<String, Double>()
+        for ((k, s) in series) {
+            if (k.startsWith(pre) && now - s.lastT <= 90_000L) out[k.substring(pre.length)] = s.last
+        }
+        return out
     }
 
     private fun statusText(): String {
