@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kripto Alarm v8 + Simülatör</title>
+<style>
+:root{--bg:#fff;--fg:#111;--mut:#777;--card:#f3f4f6;--up:#0a8f4d;--dn:#d33;--ac:#f59e0b}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#e6edf3;--mut:#8b949e;--card:#161b22}}
+*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:var(--bg);color:var(--fg);padding:12px}
+h1{font-size:18px;margin:0 0 8px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:10px}
+label{font-size:12px;color:var(--mut);display:flex;flex-direction:column;gap:2px}
+input,button{font:inherit;padding:8px;border-radius:8px;border:1px solid var(--mut);background:var(--card);color:var(--fg);width:90px}
+input[type=text]{width:170px}
+button{width:auto;background:var(--ac);color:#000;border:0;font-weight:600}
+#st{font-size:12px;color:var(--mut);margin-bottom:8px;line-height:1.5}
+#alerts{background:var(--card);border-radius:10px;padding:8px;margin-bottom:10px;max-height:160px;overflow:auto}
+#alerts div{padding:3px 0;color:var(--up);font-weight:600}
+table{width:100%;border-collapse:collapse}th,td{padding:5px 3px;text-align:right}th:first-child,td:first-child{text-align:left}
+td.ex{color:var(--mut);font-size:11px}
+th{font-size:12px;color:var(--mut)}
+tr.hit td{background:rgba(10,143,77,.2)}tr.hit.mid td{background:rgba(220,40,40,.28)}tr.mid td:first-child{font-weight:700;color:var(--dn)}#alerts div.m{color:var(--dn)}.up{color:var(--up)}.dn{color:var(--dn)}
+
+#sim,#md{position:fixed;inset:0;overflow:auto;background:#0a0a0f;color:#fff;z-index:50;display:none}#md{z-index:60}
+.w{max-width:520px;margin:0 auto;padding:14px 16px 40px}.top{display:flex;align-items:center;gap:14px;font-size:20px;color:#ddd}.top .sp{flex:1}.top span{cursor:pointer}
+#ss{background:#8b7bff;color:#fff;border-radius:18px;padding:8px 18px;font-size:14px}#ss.on{background:#d33}
+.tt{font-size:18px;font-weight:600;margin:16px 0 2px}.bal{font-size:36px;font-weight:700}.pl{font-size:12px;margin:4px 0 8px}
+.g{color:#22c55e}.r{color:#ef4444}.m{color:#8b8b99}
+.pills{display:flex;gap:8px;margin:14px 0}.pill{flex:1;background:#1c1c26;color:#fff;border-radius:20px;padding:12px}.p1{background:#8b7bff}
+.sec{font-size:19px;font-weight:700;margin:26px 0 8px}
+.rw{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #15151d}.rw .n{flex:1}.rw .n b{display:block;font-weight:600}.rw .n span,.rw .v div{font-size:12px;color:#8b8b99;font-weight:400}.rw .v{text-align:right;font-weight:600}
+.ci{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:700;flex:none}
+#cfg{background:#14141c;border-radius:12px;padding:10px;margin-bottom:8px}#cfg input{width:96px;background:#0a0a0f;color:#fff}#cfg label{color:#8b8b99}
+.lg{font-size:12px;color:#8b8b99;line-height:1.6}#sim canvas,#md canvas{width:100%;display:block}#eq{height:70px}
+#sim{font-size:16px}.w{max-width:600px}.tt{font-size:22px}.bal{font-size:44px}.pl{font-size:14px}.sec{font-size:22px}.pill{padding:15px;font-size:16px}
+.rw{padding:16px 0}.rw .n b{font-size:17px}.rw .n span,.rw .v div{font-size:14px}.ci{width:44px;height:44px;font-size:18px}
+#nb{position:sticky;bottom:0;display:flex;justify-content:space-around;background:#0a0a0f;border-top:1px solid #1c1c26;padding:14px 0;font-size:26px}#nb span{cursor:pointer;padding:0 30px}
+#sr{position:fixed;inset:0;background:#0a0a0f;color:#fff;z-index:65;display:none;overflow:auto}#sr input{flex:1;width:auto;font-size:18px;padding:14px;background:#14141c;color:#fff;border-radius:12px}
+#md{z-index:70}#mc{touch-action:pan-y;height:300px}.rg{display:flex;gap:6px;margin:14px 0}.rg span{padding:9px 14px;border-radius:8px;color:#aaa;cursor:pointer}.rg span.on{background:#2a2a3a;color:#fff}
+.ps2{display:grid;grid-template-columns:1fr 1fr;gap:22px 10px;margin-top:10px}.ps2 small{color:#8b8b99;display:block;font-size:14px}.ps2 b{font-size:24px}
+#ab{position:sticky;bottom:0;display:flex;gap:12px;padding:14px 0;background:#0a0a0f}#ab button{flex:1;background:#6b7bf0;color:#fff;border-radius:28px;padding:18px;font-size:18px}#tip{height:20px;font-size:13px;color:#aaa}
+html[data-th=light]{--bg:#fff;--fg:#111;--mut:#777;--card:#f3f4f6}
+html[data-th=dark]{--bg:#0d1117;--fg:#e6edf3;--mut:#8b949e;--card:#161b22}
+html[data-th=light] #sim,html[data-th=light] #md,html[data-th=light] #sr{background:#f6f7fb;color:#111}
+html[data-th=light] .top{color:#444}html[data-th=light] .pill{background:#e6e8f0;color:#111}html[data-th=light] .p1{background:#8b7bff;color:#fff}
+html[data-th=light] .rw{border-bottom-color:#e3e5ee}
+html[data-th=light] .m,html[data-th=light] .lg,html[data-th=light] .rw .n span,html[data-th=light] .rw .v div,html[data-th=light] .ps2 small,html[data-th=light] #cfg label{color:#6b7280}
+html[data-th=light] #cfg{background:#fff}html[data-th=light] #cfg input{background:#f3f4f6;color:#111}
+html[data-th=light] #nb,html[data-th=light] #ab{background:#f6f7fb;border-top-color:#e3e5ee}
+html[data-th=light] #sr input{background:#fff;color:#111}
+html[data-th=light] .rg span{color:#555}html[data-th=light] .rg span.on{background:#dde0ee;color:#111}html[data-th=light] #tip{color:#666}
+html[data-th=light] .g{color:#16a34a}
+</style>
+</head>
+<body>
+<h1>📈 Kripto Alarm — Midas coinleri 🔴</h1>
+<button id="so" style="position:absolute;right:12px;top:8px">📊 Simülatör</button>
+<button id="thm" style="position:absolute;right:135px;top:8px">🌓</button>
+<div class="row">
+<label>Yükseliş %<input id="pct" type="number" step="0.1" value="3"></label>
+<label>Süre (dk)<input id="min" type="number" min="1" max="60" value="5"></label>
+<input id="only" type="checkbox" checked style="display:none">
+<button id="go">Bildirimi aç</button>
+</div>
+<div class="row">
+<label>Coin ekle (DEX) — isim yaz<input id="q" type="text" placeholder="akedo, zeus, elizaos"></label>
+<button id="add">Ekle</button>
+</div>
+<details style="margin-bottom:8px"><summary style="font-size:12px;color:var(--mut)">Midas listesi (düzenle)</summary>
+<textarea id="ml" rows="6" style="width:100%;font:12px monospace;background:var(--card);color:var(--fg);border:1px solid var(--mut);border-radius:8px;padding:6px"></textarea>
+<div class="row"><button id="sv">Kaydet</button><button id="rs">Varsayılana dön</button></div></details>
+<div id="st">Başlıyor…</div>
+<div id="alerts"><div style="color:var(--mut);font-weight:400">Alarmlar burada görünecek</div></div>
+<table><thead><tr><th>Coin</th><th>Borsa</th><th>Fiyat</th><th>Değişim</th></tr></thead><tbody id="tb"></tbody></table>
+
+<div id="sim"><div class="w">
+<div class="top"><span id="sx">✕</span><span class="sp"></span><span id="th">🌓</span><span id="kal" class="m" style="font-size:14px"></span><button id="ss">Başlat</button></div>
+<div class="tt">Kripto · Simülatör</div><div class="bal" id="bal"></div><div class="pl" id="pl"></div>
+<canvas id="eq" height="70"></canvas>
+<div class="pills"><button class="pill p1" id="bk">Bakiye ayarla</button><button class="pill" id="rs2">Sıfırla</button></div>
+<div id="cfg" hidden><div class="row"><label>Bakiye (₺)<input id="cb" type="number" value="1000"></label><label>Maks. pozisyon (N)<input id="cm" type="number" value="10"></label><label>Kâr hedefi %<input id="ct" type="number" step="0.1" value="10"></label><label>Zarar kes %<input id="cs" type="number" step="0.1" value="5"></label><label>Komisyon %<input id="cf" type="number" step="0.01" value="0.15"></label></div>
+<div class="lg" id="cpb" style="margin-bottom:8px"></div>
+<div class="row" style="margin:0"><button id="ap">Uygula ve baştan başla</button><button id="ao">Sadece ayarları kaydet</button></div></div>
+<div id="as"></div>
+<div class="sec">Özet</div><div id="sm"></div>
+<div class="sec">Pozisyonlar</div><div id="ps"></div>
+<div class="sec">Günlük</div><div class="lg" id="lgd"></div>
+<div class="sec">Geçmiş İşlemler</div><div id="hs"></div>
+</div><div id="nb"><span id="n1">₿</span><span id="n2">⌕</span><span id="n3">☰</span></div></div>
+<div id="sr"><div class="w"><div class="top"><span id="rx">✕</span><input id="qi" placeholder="Coin ara (ör. ritual)"></div><div id="qr"></div></div></div>
+<div id="md"><div class="w" style="padding-bottom:0"><div class="top"><span id="mx">←</span><span class="sp"></span><span>🔖</span><span>⏰</span><span>⤴</span></div>
+<div style="margin-top:16px" id="mi0"></div><div class="tt" id="mt" style="font-size:30px;margin:14px 0 2px"></div><div id="mn" class="m"></div>
+<div class="bal" id="mp" style="font-size:42px;margin-top:6px"></div><div id="tip"></div>
+<canvas id="mc" height="300"></canvas>
+<div class="rg" id="rg"><span data-r="b">Bugün</span><span data-r="d">24S</span><span data-r="w">1H</span><span data-r="m">1A</span><span data-r="q">3A</span></div>
+<div class="sec">Pozisyonum</div><div class="ps2" id="pz"></div><div class="lg" id="mi" style="margin-top:14px"></div>
+<div id="ab"><button id="bs">Sat</button><button id="bb">Al</button></div></div></div>
+<div id="tz" style="position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;z-index:200;display:none;max-width:90%;text-align:center"></div>
+<div id="cq" style="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:210;display:none;align-items:center;justify-content:center"><div style="background:#1c1c26;color:#fff;border-radius:16px;padding:20px;width:80%;max-width:340px"><div id="cqt" style="margin-bottom:16px;font-size:16px"></div><div style="display:flex;gap:10px"><button id="cqn" style="flex:1;background:#2a2a3a;color:#fff">Vazgeç</button><button id="cqy" style="flex:1;background:#8b7bff;color:#fff">Evet</button></div></div></div>
+<script>
+const $=id=>document.getElementById(id);
+const DEF='RITUAL BELIEVE AKE BTC ZEUS ELIZAOS SKYAI XRP XAUT ARIA ETH BEAT PIEVERSE EVAA MERL PEPE NEAR SOL LIT PONS DEGEN SIREN FET BLEND PUMP NAORIS H CP USELESS INJ LAB CASHCAT DNA ONDO AVAX PARTI ARB ADA RENDER HYPE BNB PI PEARL UP RAVE QNT LSK MON AEON CARDS AAVE WIF CT XLM ORDER ZAMA ASTER EIGEN WLD FARTCOIN STRK XCN ENA TIA SUI SKR PAXG RAIN LINK BONK QUBIC VINE DOGE TRAC WET KITE COAI SAFE DEXE MET DOS PNUT GRASS GENIUS APE S ZEN AERO PENGU FORM POR IMX TAG KAS AFC JUP XDP DGAI CYS TRX ASTR IOTA UNI CSPR FLUID TRUMP FIL TOSHI OP MOG SHIB JST AUCTION WLFI GRVT PLUME HBAR TUT MORPHO GOAT ZORA CORE CVC OKB JTO VVV MEW MANA LDO LTC XPL 1INCH DOT VELO KGEN XDC CAKE QANX RAY SUN BRETT VSN USDC CRO ALGO WAL DATA KAIA BCH POL AXS ZETA SYN MOODENG PRL CHZ MNT GALA XTZ CTSI SPX KMNO GNO STEEM PYUSD ORCA NEXO FLR FLOKI USDT ONE HOT BMT HUMA ACT MARSCOIN FOGO COTI DODO SAGA NOM AUDIO ETHFI CYBER HMSTR RAD ATM BEAMX TAO CHIP BIO LAZIO PIXEL MEGA ARKM ZRO ENJ AMP BERA API3 G ATOM REZ RARE KAITO HOME SNX ROSE ORDI BLUR ASR BAR KAT ZK PYTH RED STX ROBO XAI DYM MANTRA SEI USUAL EDEN ACE ALLO APT PSG SOLV LINEA BB ICP W AVNT JASMY PENDLE MINA ANIME CFG AEVO GPS ENS SKL ESP IO BTTC MAGIC SENT MEME TREE ME BASED AIXBT EUL TNSR 1000CAT 2Z ACH SKY BREV PORTO GRAM WCT FF TURBO SYRUP OPN ARK CATI COW GRT SANTOS TRB SCR DYDX VANA RE EDU VIRTUAL SXT LUMIA VET HEI BOME OGN LPT AR SPELL LAYER SHELL NOT EGLD GMT DOGS NMR CFX C 0G CETUS CKB ZKC ARPA SAHARA NEWT AXL RONIN CITY COMP SAPIEN KSM BEL ARG SUPER BARD MANTA HYPER NEO METIS CRV QTUM KERNEL SPK ACX A SOMI JUV ANKR MASK ACM UMA TWT SUSHI SAND';
+const parse=t=>t.split(/[\s,]+/).map(x=>x.trim().toUpperCase()).filter(Boolean);
+let ml=DEF;try{ml=localStorage.getItem('ml6')||DEF}catch(e){}
+let MIDAS=new Set(parse(ml));const tried={};const AL={AKE:'AKEDO'};
+const MF={},DX={},DXL={};
+const H={},P={},last={},stat={},T24={};let n=0;
+let watch={};// DEX izleme listesi: "chain:addr" -> true
+try{watch=JSON.parse(localStorage.getItem('w')||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem('w',JSON.stringify(watch))}catch(e){}};
+
+$('go').onclick=()=>{try{NativeBridge.askPermissions()}catch(e){}$('go').textContent='Açık ✓'};
+function beep(v=.2){try{const c=new(window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);g.gain.value=v;o.frequency.value=880;o.start();o.stop(c.currentTime+.25)}catch(e){}}
+
+function upd(key,p,now){if(!(p>0))return;P[key]=p;const h=H[key]=H[key]||[];
+ if(h.length&&h[h.length-1][0]===now)return;h.push([now,p]);
+ const cut=now-61*60000;while(h.length&&h[0][0]<cut)h.shift();}
+
+/* ---- Binance WebSocket (saniyelik) ---- */
+function bin(){const ws=new WebSocket('wss://stream.binance.com:9443/ws/!miniTicker@arr');
+ ws.onmessage=e=>{const now=Date.now();let c=0;for(const t of JSON.parse(e.data)){T24[t.s]=t;if(!t.s.endsWith('USDT'))continue;upd(t.s.replace('USDT','')+'|Binance',+t.c,now);c++}stat.Binance=c};
+ ws.onclose=()=>setTimeout(bin,2000);}
+bin();
+
+/* ---- Diğer borsalar: tüm coinler tek istekte, 8 sn'de bir ---- */
+const J=u=>fetch(u).then(r=>r.json());
+const SRC={
+ Gate:async()=>{const d=await J('https://api.gateio.ws/api/v4/spot/tickers');return d.filter(x=>x.currency_pair.endsWith('_USDT')).map(x=>[x.currency_pair.replace('_USDT',''),+x.last])},
+ MEXC:async()=>{const d=await J('https://api.mexc.com/api/v3/ticker/price');return d.filter(x=>x.symbol.endsWith('USDT')).map(x=>[x.symbol.replace('USDT',''),+x.price])},
+ Bybit:async()=>{const d=await J('https://api.bybit.com/v5/market/tickers?category=spot');return d.result.list.filter(x=>x.symbol.endsWith('USDT')).map(x=>[x.symbol.replace('USDT',''),+x.lastPrice])},
+ OKX:async()=>{const d=await J('https://www.okx.com/api/v5/market/tickers?instType=SPOT');return d.data.filter(x=>x.instId.endsWith('-USDT')).map(x=>[x.instId.replace('-USDT',''),+x.last])},
+ KuCoin:async()=>{const d=await J('https://api.kucoin.com/api/v1/market/allTickers');return d.data.ticker.filter(x=>x.symbol.endsWith('-USDT')).map(x=>[x.symbol.replace('-USDT',''),+x.last])},
+ Bitget:async()=>{const d=await J('https://api.bitget.com/api/v2/spot/market/tickers');return d.data.filter(x=>x.symbol.endsWith('USDT')).map(x=>[x.symbol.replace('USDT',''),+x.lastPr])}
+};
+async function pollCex(){for(const k in SRC){SRC[k]().then(rows=>{const now=Date.now();for(const [s,p] of rows)upd(s+'|'+k,p,now);stat[k]=rows.length}).catch(()=>{stat[k]='hata'})}}
+pollCex();setInterval(pollCex,8000);
+function seedBin(){fetch('https://api.binance.com/api/v3/ticker/24hr').then(r=>r.json()).then(d=>{const now=Date.now();for(const x of d){if(!T24[x.symbol])T24[x.symbol]={s:x.symbol,c:x.lastPrice,o:x.openPrice,h:x.highPrice,l:x.lowPrice,q:x.quoteVolume};if(x.symbol.endsWith('USDT')){const k=x.symbol.slice(0,-4)+'|Binance';if(!P[k])upd(k,+x.lastPrice,now)}}}).catch(()=>{})}
+seedBin();setInterval(seedBin,60000);
+
+/* ---- DEX (DexScreener): trend + senin eklediklerin ---- */
+let dexList=[],dexAt=0;
+async function refreshDexList(){
+ const set={...watch};
+ for(const u of ['https://api.dexscreener.com/token-boosts/latest/v1','https://api.dexscreener.com/token-boosts/top/v1','https://api.dexscreener.com/token-profiles/latest/v1']){
+  try{const d=await J(u);for(const t of d)set[t.chainId+':'+t.tokenAddress]=true}catch(e){}}
+ dexList=Object.keys(set);dexAt=Date.now();}
+async function pollDex(){
+ try{if(Date.now()-dexAt>60000||!dexList.length)await refreshDexList();
+  const by={};for(const k of dexList){const [c,a]=k.split(':');(by[c]=by[c]||[]).push(a)}
+  const best={};
+  for(const c in by){for(let i=0;i<by[c].length;i+=30){
+   try{const arr=await J(`https://api.dexscreener.com/tokens/v1/${c}/${by[c].slice(i,i+30).join(',')}`);
+    for(const p of arr){const k=c+':'+p.baseToken.address;const l=p.liquidity?.usd||0;
+     if(l<3000)continue;// çok düşük likidite = sahte fiyat, atla
+     if(!best[k]||l>best[k].l)best[k]={l,s:p.baseToken.symbol,p:+p.priceUsd,c,pa:p.pairAddress}}}catch(e){}}}
+  const now=Date.now();let cnt=0;
+  for(const k in best){const key=best[k].s+'|DEX-'+best[k].c;if(watch[k]&&MIDAS.has(best[k].s.toUpperCase()))MF[key]=true;if(watch[k]){MF[key]=true;const u=best[k].s.toUpperCase();if(best[k].l>=5e3&&best[k].l>(DXL[u]||0)){DXL[u]=best[k].l;DX[u]=key;for(const a in AL)if(AL[a].toUpperCase()===u)DX[a]=key}}upd(key,best[k].p,now);cnt++}
+  stat.DEX=cnt;
+ }catch(e){stat.DEX='hata'}}
+pollDex();setInterval(pollDex,10000);
+
+async function addByName(nm){try{const d=await J('https://api.dexscreener.com/latest/dex/search?q='+encodeURIComponent(nm));
+ const hit=(d.pairs||[]).filter(p=>p.baseToken.symbol.toLowerCase()===nm.toLowerCase()).sort((a,b)=>(b.liquidity?.usd||0)-(a.liquidity?.usd||0))[0];
+ if(hit){watch[hit.chainId+':'+hit.baseToken.address]=true;return true}}catch(e){}return false}
+$('add').onclick=async()=>{let a=0;for(const nm of $('q').value.split(/[, ]+/).filter(Boolean))if(await addByName(nm))a++;
+ save();dexAt=0;$('q').value='';$('st').textContent=a+' coin eklendi, birazdan listede görünür.';pollDex();};
+// Midas'ta olup büyük borsalarda olmayan coinleri DEX'ten otomatik ekle (bir kez)
+(async()=>{let seeded=null;try{seeded=localStorage.getItem('seed6')}catch(e){}
+ if(seeded)return;for(const nm of ['ZEUS','elizaOS','BELIEVE','AKEDO','RITUAL'])await addByName(nm);
+ save();try{localStorage.setItem('seed6','1')}catch(e){}dexAt=0;})();
+
+/* ---- Hesaplama + ekran ---- */
+function chg(k,now){const m=+$('min').value*60000,h=H[k];if(!h||h.length<2)return null;
+ if(now-h[0][0]<m*0.2)return null;let b=h[0][1];for(const [t,p] of h){if(t>=now-m){b=p;break}}
+ return (P[k]-b)/b*100}
+const isM=k=>{const [s,e]=k.split('|');return e.startsWith('DEX')?!!MF[k]:MIDAS.has(s.toUpperCase())};
+function render(){const now=Date.now(),th=+$('pct').value,rows=[],only=$('only').checked;
+ for(const k in P){if(only&&!isM(k))continue;const c=chg(k,now);if(c!==null&&isFinite(c))rows.push([k,P[k],c])}
+ rows.sort((a,b)=>b[2]-a[2]);
+ for(const [k,p,c] of rows){if(c>=th&&(!last[k]||now-last[k]>300000)){last[k]=now;alarm(k,p,c,isM(k))}}
+ $('tb').innerHTML=rows.slice(0,60).map(([k,p,c])=>{const [s,e]=k.split('|');return `<tr class="${c>=th?'hit':''} ${isM(k)?'mid':''}"><td>${s}</td><td class="ex">${e}</td><td>${+p.toPrecision(5)}</td><td class="${c>=0?'up':'dn'}">${c.toFixed(2)}%</td></tr>`}).join('');
+ $('st').textContent='İzlenen: '+Object.keys(P).length+' coin/çift — '+Object.entries(stat).map(([a,b])=>a+' '+b).join(' · ')+(rows.length?'':' — veri toplanıyor, birkaç dk bekle…');}
+function alarm(){}/* alarm + bildirim artık arka plandaki native serviste */
+function showAlerts(){try{const t=NativeBridge.getAlerts();if(!t)return;$('alerts').innerHTML=t.split('\n').map(l=>'<div'+(l.indexOf('MİDAS')>=0?' class="m"':'')+'>'+l.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</div>').join('')}catch(e){}}
+setInterval(showAlerts,2000);showAlerts();
+try{const c=JSON.parse(localStorage.getItem('cfg1')||'{}');if(c.m)$('min').value=c.m;if(c.p)$('pct').value=c.p}catch(e){}
+function pushCfg(){try{localStorage.setItem('cfg1',JSON.stringify({m:$('min').value,p:$('pct').value}))}catch(e){}try{NativeBridge.saveConfig(+$('min').value||5,+$('pct').value||3,[...MIDAS].join(' '))}catch(e){}}
+$('min').addEventListener('change',pushCfg);$('pct').addEventListener('change',pushCfg);
+setInterval(render,1000);
+$('ml').value=[...MIDAS].join(' ');pushCfg();
+$('sv').onclick=()=>{MIDAS=new Set(parse($('ml').value));pushCfg();try{localStorage.setItem('ml6',[...MIDAS].join(' '))}catch(e){}autoDex();$('st').textContent='Midas listesi kaydedildi: '+MIDAS.size+' coin.'};
+$('rs').onclick=()=>{try{localStorage.removeItem('ml6')}catch(e){}MIDAS=new Set(parse(DEF));$('ml').value=[...MIDAS].join(' ');pushCfg();autoDex()};
+async function autoDex(){const have=new Set(Object.keys(P).filter(k=>!k.includes('|DEX')).map(k=>k.split('|')[0].toUpperCase()));
+ let c=0;for(const sym of MIDAS){if(have.has(sym)||DX[sym]||(tried[sym]&&Date.now()-tried[sym]<6e5)||sym.length<2)continue;tried[sym]=Date.now();if(await addByName(AL[sym]||sym))c++;await new Promise(r=>setTimeout(r,400));}
+ if(c){save();dexAt=0;pollDex()}}
+setTimeout(autoDex,30000);setInterval(autoDex,6e5);
+
+
+/* ===== SİMÜLATÖR — mantık native Sim.kt'de; burası sadece ekran ===== */
+let S=null,cur=null,rk='d',CH={d:[],i:null};
+const nb=(f,...a)=>{try{return NativeBridge[f](...a)}catch(e){return null}};
+const VEN=['Binance','Bybit','OKX','Gate','MEXC','KuCoin','Bitget'];
+const SKIP=/^(USDT|PYUSD|USDC|FDUSD|TUSD|USDP|DAI|EUR|AEUR|USD1|BFUSD|RLUSD|USDE|XUSD)$/;
+const live=(k,b)=>{const h=H[k];return P[k]&&(b||(h&&h.length&&Date.now()-h[h.length-1][0]<9e4))};
+const pr=s=>{for(const v of VEN)if(live(s+'|'+v,v==='Binance'))return P[s+'|'+v];const k=DX[s];return k&&live(k)?P[k]:undefined};
+const nf=(v,d)=>v.toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const tl=v=>'₺'+nf(v,2),fp=v=>v>0?'₺'+nf(v,v<1?5:2):'—',pc=v=>(v>=0?'%':'-%')+nf(Math.abs(v),2);
+const sg=v=>(v>=0?'+':'')+nf(v,2)+'₺',fq=v=>nf(v,v<1?6:v<100?4:2);
+const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const ico=s=>`<i class="ci" style="background:hsl(${[...s].reduce((a,c)=>a+c.charCodeAt(0)*47,0)%360} 55% 42%)">${s[0]}</i>`;
+const row=r=>`<div class="rw" ${r.s?`data-s="${r.s}"`:''}>${r.i||ico(r.s)}<div class="n"><b>${r.n||r.s+' / TL'}</b><span>${r.p||''}</span></div><div class="v ${r.c||''}">${r.v||''}<div>${r.x||''}</div></div></div>`;
+
+/* sayfa içi bildirim + onay (WebView'da alert/confirm/prompt çalışmaz) */
+let tzT,cqF=null;
+const toast=m=>{const e=$('tz');e.textContent=m;e.style.display='block';clearTimeout(tzT);tzT=setTimeout(()=>e.style.display='none',2800)};
+const ask=(m,f)=>{$('cqt').textContent=m;cqF=f;$('cq').style.display='flex'};
+$('cqn').onclick=()=>{$('cq').style.display='none';cqF=null};
+$('cqy').onclick=()=>{$('cq').style.display='none';const f=cqF;cqF=null;if(f)f()};
+
+/* native durumu çek + çiz */
+function poll(){const t=nb('getSim');if(!t)return;try{S=JSON.parse(t)}catch(e){return}ren();if(cur)detail()}
+
+function lin(cv,a){const w=cv.width=cv.clientWidth*2,h=cv.height=140,x=cv.getContext('2d');if(a.length<2)return;
+ const hi=Math.max(...a),lo=Math.min(...a);x.strokeStyle=a[a.length-1]>=a[0]?'#22c55e':'#ef4444';x.lineWidth=3;x.beginPath();a.forEach((v,i)=>{const px=i/(a.length-1)*w,py=h-6-(v-lo)/(hi-lo||1)*(h-12);i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()}
+
+function ren(){if(!S)return;const c=S.cfg,e=S.equity,k=S.fx||0,pl=e-c.startBal;
+ $('bal').textContent=tl(e);$('kal').textContent=c.on?'Çalışıyor':'';$('ss').textContent=c.on?'Durdur':'Başlat';$('ss').className=c.on?'on':'';
+ $('pl').innerHTML=`<span class="${pl>=0?'g':'r'}">${pl<0?'-':''}${tl(Math.abs(pl))} (${pc(pl/c.startBal*100)})</span> <span class="m">Toplam · USDT/TL ${k?nf(k,2):'bekleniyor'}</span>`;
+ lin($('eq'),S.eq.map(v=>v[1]));
+ $('as').innerHTML=row({i:'<i class="ci" style="background:#d33">₺</i>',n:'TL',p:'Alım başına '+tl(S.perBuy),v:tl(S.cash)})+row({i:'<i class="ci" style="background:#26a17b">₮</i>',n:'Açık pozisyonlar',v:tl(e-S.cash)});
+ const HS=S.hist.map(t=>{const pnl=t.net-t.cost;return{s:t.sym,pnl,pct:pnl/t.cost*100,dur:Math.round((t.close-t.open)/6e4),why:t.why}}),n=HS.length;
+ if(!n)$('sm').innerHTML='<div class="lg">Henüz kapanan işlem yok</div>';
+ else{const w=HS.filter(y=>y.pnl>0).length,tot=HS.reduce((a,y)=>a+y.pnl,0),by={};HS.forEach(y=>by[y.s]=(by[y.s]||0)+y.pnl);
+  const cs=Object.entries(by).sort((a,b)=>b[1]-a[1]),bc=cs[0],wc=cs[cs.length-1],bt=HS.reduce((a,y)=>y.pnl>a.pnl?y:a),wt=HS.reduce((a,y)=>y.pnl<a.pnl?y:a);
+  $('sm').innerHTML=row({i:'<i class="ci" style="background:#6b7bf0">#</i>',n:'Toplam işlem',v:n,x:w+' kazanç · '+(n-w)+' kayıp'})+row({i:'<i class="ci" style="background:#26a17b">%</i>',n:'Kazanma oranı',v:pc(w/n*100).replace('-',''),c:w/n>=.5?'g':'r',x:'Ort. işlem '+sg(tot/n)})+row({i:'<i class="ci" style="background:#d33">₺</i>',n:'Toplam kâr/zarar',v:sg(tot),c:tot>=0?'g':'r'})+row({s:bc[0],n:'En iyi coin',v:sg(bc[1]),c:bc[1]>=0?'g':'r',x:'En iyi işlem '+bt.s+' '+sg(bt.pnl)})+row({s:wc[0],n:'En kötü coin',v:sg(wc[1]),c:wc[1]>=0?'g':'r',x:'En kötü işlem '+wt.s+' '+sg(wt.pnl)})}
+ $('ps').innerHTML=S.pos.map(x=>{const u=(x.qty*x.px*k*(1-c.fee/100)-x.cost)/x.cost*100;
+  return row({s:x.sym,p:fp(x.px*k)+' · '+x.venue,v:pc(u),c:u>=0?'g':'r',x:x.manual?'Manuel · otomatik satış yok':`Hedef ${fp(x.entry*(1+c.tp/100)*k)} · Stop ${fp(x.entry*(1-c.sl/100)*k)}`})}).join('')||'<div class="lg">Açık pozisyon yok</div>';
+ $('lgd').innerHTML=(c.on?'🟢 Simülatör çalışıyor<br>':'⏸ Durdu<br>')+S.log.slice(0,40).map(esc).join('<br>');
+ $('hs').innerHTML=HS.slice(0,30).map(h=>row({s:h.s,p:`${h.dur} dk · ${h.why}`,v:pc(h.pct),c:h.pct>=0?'g':'r',x:sg(h.pnl)})).join('')||'<div class="lg">Henüz işlem yok</div>'}
+
+/* ---- ayarlar ---- */
+const cpb=()=>{$('cpb').textContent='Alım tutarı = bakiye ÷ N = '+tl((+$('cb').value||0)/Math.max(1,+$('cm').value||1))+' · Bakiye sadece "baştan başla" ile uygulanır.'};
+function togCfg(){const h=$('cfg').hidden;if(h&&S){const c=S.cfg;$('cb').value=c.startBal;$('cm').value=c.maxPos;$('ct').value=c.tp;$('cs').value=c.sl;$('cf').value=c.fee;cpb()}$('cfg').hidden=!h}
+function applyCfg(restart){const b=+$('cb').value,m=Math.round(+$('cm').value),t=+$('ct').value,s=+$('cs').value,f=+$('cf').value;
+ if(!(b>0)||!(m>=1&&m<=100)||!(t>0)||!(s>0)||!(f>=0&&f<10)){toast('Ayarlar geçersiz (N: 1–100, komisyon: 0–10)');return}
+ nb('simConfig',b,m,t,s,f,restart);$('cfg').hidden=true;poll();toast(restart?'Baştan başlandı':'Ayarlar kaydedildi')}
+$('cb').oninput=$('cm').oninput=cpb;
+$('ap').onclick=()=>applyCfg(true);$('ao').onclick=()=>applyCfg(false);
+$('bk').onclick=togCfg;$('n3').onclick=()=>{togCfg();sim.scrollTo({top:0,behavior:'smooth'})};
+$('ss').onclick=()=>{if(!S)return;nb('simToggle',!S.cfg.on);poll()};
+$('rs2').onclick=()=>ask('Bakiye ve tüm işlemler sıfırlansın mı?',()=>{nb('simReset');poll();toast('Sıfırlandı')});
+
+/* ---- grafik (Binance mumları, sadece görsel) ---- */
+const RG={b:['5m'],d:['5m',288],w:['1h',168],m:['4h',180],q:['1d',90]};
+async function loadCh(){const s=cur;if(!s)return;const [iv,n]=RG[rk];
+ try{const r=await J(`https://api.binance.com/api/v3/klines?symbol=${s}USDT&interval=${iv}&`+(rk=='b'?`startTime=${new Date().setHours(0,0,0,0)}&limit=300`:`limit=${n}`));
+  if(s===cur)CH.d=r.map(k=>[k[0],+k[4]])}catch(e){}if(cur)detail()}
+function drawCh(d){const cv=$('mc'),w=cv.width=cv.clientWidth*2,h=cv.height=600,x=cv.getContext('2d');$('tip').textContent='';if(d.length<2)return;
+ const v=d.map(a=>a[1]),hi=Math.max(...v),lo=Math.min(...v),Y=q=>h-30-(q-lo)/(hi-lo||1)*(h-60),X=i=>i/(d.length-1)*w,c=v[v.length-1]>=v[0]?'#22c55e':'#ef4444';
+ x.strokeStyle='#555';x.setLineDash([6,10]);x.lineWidth=2;x.beginPath();x.moveTo(0,Y(v[0]));x.lineTo(w,Y(v[0]));x.stroke();x.setLineDash([]);
+ x.strokeStyle=c;x.lineWidth=3;x.beginPath();v.forEach((q,i)=>i?x.lineTo(X(i),Y(q)):x.moveTo(X(i),Y(q)));x.stroke();
+ x.fillStyle='#2a2a3a';x.fillRect(0,Y(v[0])-22,170,44);x.fillStyle='#fff';x.font='26px sans-serif';x.fillText(fq(v[0]),12,Y(v[0])+9);
+ const i=CH.i==null?v.length-1:CH.i;x.fillStyle=c;x.beginPath();x.arc(X(i),Y(v[i]),9,0,7);x.fill();
+ if(CH.i!=null){x.strokeStyle='#888';x.lineWidth=2;x.beginPath();x.moveTo(X(i),0);x.lineTo(X(i),h);x.stroke();
+  $('tip').textContent=new Date(d[i][0]).toLocaleString('tr-TR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+' · '+fq(v[i])+' USDT'}}
+
+/* ---- coin detayı + manuel al/sat ---- */
+function detail(){if(!S||!cur)return;const s=cur,k=S.fx||0,c=S.cfg,p=pr(s),d=CH.d.map(a=>a.slice());if(p&&d.length)d[d.length-1][1]=p;
+ $('mi0').innerHTML=ico(s);$('mt').innerHTML=`${s}<span class="m"> / USDT</span>`;$('mn').textContent=s;
+ const a=d.length?d[0][1]:p,ch=a&&p?(p/a-1)*100:0;$('mp').innerHTML=(p?fq(p):'-')+` <span class="${ch>=0?'g':'r'}" style="font-size:20px">${pc(ch)}</span>`;
+ [...$('rg').children].forEach(e=>e.className=e.dataset.r==rk?'on':'');drawCh(d);
+ const ps=S.pos.filter(y=>y.sym===s),q=ps.reduce((t,y)=>t+y.qty,0),px=ps.length?ps[0].px:(p||0),val=q*px*k,avg=q?ps.reduce((t,y)=>t+y.entry*y.qty,0)/q:0,tot=S.equity-S.cash;
+ $('pz').innerHTML=`<div><small>Adet</small><b>${q?nf(q,q<1?6:2):'0'}</b></div><div><small>Toplam değer</small><b>${q?'~'+nf(val,2)+' ₺':'—'}</b></div><div><small>Ort. fiyat</small><b>${q?fq(avg):'—'}</b></div><div><small>Kripto varlık dağılımı</small><b>${q&&tot>0?pc(val/tot*100):'—'}</b></div>`;
+ const x=ps[0];$('mi').innerHTML=x?(x.manual?'Manuel pozisyon: otomatik satış yok':`Kâr hedefi ${fq(x.entry*(1+c.tp/100))} · Zarar kes ${fq(x.entry*(1-c.sl/100))} USDT`):`Alım tutarı ${tl(S.perBuy)} (bakiye ÷ ${c.maxPos})`}
+async function openM(s){cur=s;rk='d';CH={d:[],i:null};sr.style.display='none';md.style.display='block';poll();detail();await loadCh()}
+function mbuy(s){if(!S)return;ask(`${s} için ${tl(S.perBuy)} değerinde sanal alım yapılsın mı?`,()=>{toast(nb('simBuy',s)||'Hata');poll()})}
+function msell(s){ask(`${s} pozisyonu satılsın mı?`,()=>{toast(nb('simSell',s)||'Hata');poll()})}
+const mv=e=>{const r=$('mc').getBoundingClientRect(),n=CH.d.length;if(n<2)return;CH.i=Math.max(0,Math.min(n-1,Math.round((e.clientX-r.left)/r.width*(n-1))));detail()};
+$('mc').onpointerdown=$('mc').onpointermove=mv;$('mc').onpointerup=$('mc').onpointerleave=$('mc').onpointercancel=()=>{CH.i=null;if(cur)detail()};
+$('rg').onclick=e=>{const r=e.target.dataset.r;if(r){rk=r;CH.i=null;loadCh()}};
+$('bb').onclick=()=>{if(cur)mbuy(cur)};$('bs').onclick=()=>{if(cur)msell(cur)};
+setInterval(()=>{if(cur)loadCh()},20000);
+
+/* ---- coin arama: SADECE Midas listesi ---- */
+function srch(){const q=$('qi').value.trim().toUpperCase(),k=S?S.fx||0:0,list=[];
+ for(const s of MIDAS){if(SKIP.test(s)||(q&&!s.includes(q)))continue;const t=T24[s+'USDT'];list.push({s,p:pr(s),t,qv:t?(+t.q||0):0})}
+ list.sort((a,b)=>(b.qv-a.qv)||(!!b.p-!!a.p)||a.s.localeCompare(b.s));
+ $('qr').innerHTML=list.slice(0,q?100:60).map(o=>{const d=o.t&&+o.t.o>0?(o.t.c-o.t.o)/o.t.o*100:null;
+  return row({s:o.s,p:o.p?fp(o.p*k):'fiyat yok',v:d==null?'':pc(d),c:d==null?'':d>=0?'g':'r',x:o.p?'Midas':'Midas · fiyat yok'})}).join('')||'<div class="lg">Midas listesinde sonuç yok</div>'}
+$('n2').onclick=()=>{sr.style.display='block';$('qi').value='';srch();$('qi').focus()};$('rx').onclick=()=>sr.style.display='none';$('qi').oninput=srch;
+sr.onclick=e=>{const r=e.target.closest('[data-s]');if(r)openM(r.dataset.s)};
+sim.onclick=e=>{const r=e.target.closest('[data-s]');if(r)openM(r.dataset.s)};
+$('n1').onclick=()=>sim.scrollTo({top:0,behavior:'smooth'});
+$('mx').onclick=()=>{cur=null;md.style.display='none'};
+$('so').onclick=()=>{sim.style.display='block';poll()};$('sx').onclick=()=>sim.style.display='none';
+setInterval(()=>{if(sim.style.display==='block'||md.style.display==='block')poll()},1000);
+/* tema geçişi */
+(()=>{const h=document.documentElement;try{const t=localStorage.getItem('th');if(t)h.dataset.th=t}catch(e){}
+const eff=()=>h.dataset.th||(sim.style.display==='block'||md.style.display==='block'?'dark':(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'));
+const tg=()=>{const n=eff()==='dark'?'light':'dark';h.dataset.th=n;try{localStorage.setItem('th',n)}catch(e){}};
+$('thm').onclick=tg;$('th').onclick=tg})();
+</script>
+</body>
+</html>
