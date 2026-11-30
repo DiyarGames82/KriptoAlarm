@@ -23,6 +23,7 @@ class Sim private constructor(private val ctx: Context) {
 
     companion object {
         @Volatile private var inst: Sim? = null
+        private val VENUE_ORDER = listOf("Binance", "Bybit", "OKX", "Gate", "MEXC", "KuCoin", "Bitget")
 
         fun get(c: Context): Sim {
             val i = inst
@@ -148,6 +149,7 @@ class Sim private constructor(private val ctx: Context) {
                 }
                 if (price == null || !(price > 0.0)) continue
                 p.lastPx = price
+                if (p.manual) continue // manuel pozisyon: otomatik kâr hedefi / zarar kes yok
                 val chg = (price / p.entry - 1.0) * 100.0
                 if (chg >= tp) {
                     close(p, price, now, "kâr hedefi")
@@ -199,10 +201,56 @@ class Sim private constructor(private val ctx: Context) {
         save()
     }
 
+    /** Manuel sanal alım (sadece Midas coinleri). Tutar = başlangıç bakiyesi / maxPos. Dönen metin ekranda gösterilir. */
+    @Synchronized
+    fun manualBuy(sym: String): String {
+        val s = sym.trim().uppercase()
+        if (s.isEmpty() || !isMidas(s)) return "$s Midas listesinde değil"
+        if (pos.any { it.sym == s }) return "$s için zaten açık pozisyon var"
+        if (!(fx > 0.0)) return "USDT/TL kuru henüz alınamadı"
+        val m = quoteOf(s)
+        val venue = VENUE_ORDER.firstOrNull { m[it] != null } ?: m.keys.minOrNull()
+            ?: return "$s için güncel fiyat yok"
+        val price = m[venue] ?: return "$s için güncel fiyat yok"
+        if (!(price > 0.0)) return "$s için güncel fiyat yok"
+        val amt = startBal / maxPos
+        if (cash < amt - 1e-9) return "Nakit yetersiz (${tl(cash)})"
+        val qty = amt * (1.0 - fee / 100.0) / (price * fx)
+        cash -= amt
+        pos.add(Pos(nextId++, s, venue, price, qty, amt, System.currentTimeMillis(), price, true))
+        log("AL $s ($venue) ${px(price)}$ · ${tl(amt)} · manuel")
+        save()
+        return "$s alındı · ${tl(amt)}"
+    }
+
+    /** Manuel sanal satım: o coindeki açık pozisyonu güncel fiyattan (yoksa son bilinen fiyattan) kapatır. */
+    @Synchronized
+    fun manualSell(sym: String): String {
+        val s = sym.trim().uppercase()
+        val list = pos.filter { it.sym == s }
+        if (list.isEmpty()) return "$s için açık pozisyon yok"
+        val m = quoteOf(s)
+        val now = System.currentTimeMillis()
+        for (p in list) {
+            val price = m[p.venue]?.takeIf { it > 0.0 } ?: p.lastPx
+            close(p, price, now, "manuel sat")
+        }
+        save()
+        return "$s satıldı"
+    }
+
     @Synchronized
     fun json(): String = toJson().toString()
 
     // ------------------------------------------------------------ iç işler
+
+    private fun quoteOf(sym: String): Map<String, Double> {
+        val q = quotes ?: return emptyMap()
+        return try { q(sym) } catch (_: Throwable) { emptyMap() }
+    }
+
+    private fun isMidas(sym: String): Boolean =
+        Config.midas(ctx).split(Regex("[\\s,]+")).any { it.equals(sym, ignoreCase = true) }
 
     private fun resetInternal() {
         cash = startBal
