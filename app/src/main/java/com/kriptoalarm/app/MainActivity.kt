@@ -92,6 +92,35 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun getAlerts(): String = Config.alerts(applicationContext)
+
+        // ---- Sanal simülatör (mantık Sim.kt'de, WebView sadece ekran) ----
+
+        /** Tüm simülatör durumu JSON: cfg, cash, fx, equity, perBuy, pos, hist, log, eq... */
+        @JavascriptInterface
+        fun getSim(): String = Sim.get(applicationContext).json()
+
+        /** restart=true: bakiyeyi de uygular ve baştan başlar. false: sadece N / kâr / zarar / komisyon. */
+        @JavascriptInterface
+        fun simConfig(startBal: Double, maxPos: Double, tp: Double, sl: Double, fee: Double, restart: Boolean) {
+            Sim.get(applicationContext).configure(startBal, maxPos.toInt(), tp, sl, fee, restart)
+        }
+
+        @JavascriptInterface
+        fun simToggle(on: Boolean) {
+            Sim.get(applicationContext).setOn(on)
+        }
+
+        @JavascriptInterface
+        fun simReset() {
+            Sim.get(applicationContext).reset()
+        }
+
+        /** Manuel sanal al/sat (sadece Midas). Dönen metin ekranda toast olarak gösterilir. */
+        @JavascriptInterface
+        fun simBuy(sym: String): String = Sim.get(applicationContext).manualBuy(sym)
+
+        @JavascriptInterface
+        fun simSell(sym: String): String = Sim.get(applicationContext).manualSell(sym)
     }
 
     override fun onPause() {
